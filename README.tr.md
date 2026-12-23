@@ -102,22 +102,22 @@ TelemGrid, kendi sunucunuzda çalışan bir gözlemlenebilirlik ve güvenlik ana
 
 ## Doğrulama
 
-Tüm rakamlar v0.3.0 release gate'inden: tek bir Windows 11 dizüstü bilgisayar, Docker Desktop, tek node'lu container'lar, sentetik veri.
+Tüm rakamlar v0.3.0-rc2 release gate'inden: tek bir Windows 11 dizüstü bilgisayar, Docker Desktop, tek node'lu container'lar, sentetik veri.
 
-> Bu sonuçlar tek seferde tamamen yeşil geçen bir koşu **değil**. Tam koşularda, testlerin kendi içindeki zamanlama yarışları yüzünden bir integration testi ve iki uçtan uca test başarısız oldu. Testler düzeltildi ve etkilenen paketler hedefli koşularda yeniden çalıştırıldı. Aşağıdaki toplamlara bu tekrar koşular dahil.
+> Aşağıdaki her test paketi tek bir tam koşuda geçti. Uçtan uca testlerin tam koşusu, son iki kod commit'inden önceki kaynakla yapıldı. Bu commit'lerden biri recovery süre bütçesinin nasıl ölçüldüğünü değiştirdi, diğeri yalnızca test tiplerini düzeltti. Etkilenen uçtan uca testler son kaynakta üç tarayıcıda yeniden koşuldu; 21 testin 21'i geçti.
 
 | Kontrol | Sonuç |
 |---|---|
-| Unit testler (.NET) | 565 geçti |
-| Integration testleri (container'larda gerçek PostgreSQL, NATS JetStream ve OpenSearch) | 170 geçti: tam koşuda 169, test kurulumundaki yarış düzeltildikten sonra hedefli tekrar koşuda 1 |
+| Unit testler (.NET) | 593 geçti |
+| Integration testleri (container'larda gerçek PostgreSQL, NATS JetStream ve OpenSearch) | 183 geçti; 56 endpoint üzerinde kiracı izolasyonu taraması ve yerel bir HTTPS alıcısına karşı webhook TLS testleri dahil |
 | Web bileşen testleri (Vitest) | 130 geçti |
-| Chromium, Firefox ve WebKit'te axe-core erişilebilirlik kurallarıyla uçtan uca testler | 166 geçti: tam koşuda 162, iki test zamanlama düzeltmesinden sonra hedefli tekrar koşularda 4. 47 test tasarım gereği atlanıyor (ölçüm, ekran yakalama ve tarayıcıdan bağımsız testler) |
+| Chromium, Firefox ve WebKit'te axe-core erişilebilirlik kurallarıyla uçtan uca testler | İzole bir kurulumda 166 geçti, 0 başarısız. 47 test tasarım gereği atlanıyor (ölçüm, ekran yakalama ve tarayıcıdan bağımsız testler) |
 | İzole kurulumlarda yedekleme/geri yükleme tatbikatı | 43 / 43 kontrol |
-| Önceki sürümden yükseltme tatbikatı | 20 / 20 kontrol |
+| v0.3.0-rc1'den yükseltme tatbikatı | 24 / 24 kontrol; güvenlik ve anomali verisinin korunması ile yükseltme sırasında kaçırılan bucket'ların kurtarılması dahil |
 | Secret taraması, npm audit, NuGet güvenlik açığı kontrolü | temiz |
 
 - **İnceleme.** Sürümden önce sekiz alanı kapsayan, yapılandırılmış, ajan destekli bir iç kod incelemesi yapıldı. Tüm High bulgular düzeltildi; her biri için bir regresyon testi eklendi.
-- **Açık kararlılık riski.** Uçtan uca testlerdeki dashboard yeniden boyutlandırma adımı bir tam koşuda bir kez başarısız oldu, beş izole koşuda tekrarlanmadı. Test sağlamlaştırıldı; kök neden doğrulanmadı.
+- **Önceki kararlılık riski.** rc1 gate'inde dashboard yeniden boyutlandırma adımı bir kez başarısız olmuştu. Test sağlamlaştırıldı; adım rc2 tam koşusunda başarısız olmadı. Kök neden doğrulanmadı.
 
 **Seçili ölçümler.** Bunlar sentetik veriyle yapılmış yerel ölçümler; üretim kapasitesi garantisi değil.
 
@@ -127,19 +127,21 @@ Tüm rakamlar v0.3.0 release gate'inden: tek bir Windows 11 dizüstü bilgisayar
 | 50 000 olay üzerinde 50 güvenlik kuralı | kararlı değerlendirme dilimi 534 ms; kopya detection yok |
 | Güvenlik bütçesi, bir pencerede 12 000 entity | 1,1 sn'de 10 000 entity'de duruyor ve değerlendirmeyi eksik olarak bildiriyor |
 | Anomali tespiti, 20 workspace | bir değerlendirme döngüsü 222 ms |
+| Anomali recovery'si, her birinde 59 kaçırılmış bucket olan 10 workspace | 3 döngüde tamamlandı; en uzun döngü 1,3 sn; kopya yok |
 | Logs araması p95, boşta / değerlendirmeler çalışırken | 27 ms / 33 ms |
 
 ## Mevcut sürüm ve bilinen sınırlamalar
 
-**v0.3.0-rc1**, değerlendirme ve öğrenme amaçlı bir ön sürüm. Kararlı veya production'a hazır bir sürüm değil.
+**v0.3.0-rc2**, değerlendirme ve öğrenme amaçlı bir ön sürüm. Kararlı veya production'a hazır bir sürüm değil.
 
 - **Kurulum.** Production'a kurulmadı; tek node, replikasyon yok. TLS sonlandırma ve API ile worker için container image'ı yok.
-- **Webhook'lar: kısmen doğrulandı.** Yalnızca yerel bir alıcıyla test edildi; gerçek bir harici HTTPS uç noktasıyla doğrulanmadı.
+- **Webhook'lar: kısmen doğrulandı.** TLS, yerel bir HTTPS alıcısına karşı doğrulandı: geçerli, güvenilmeyen, süresi dolmuş ve yanlış host'a ait sertifikalar. Gerçek bir harici HTTPS uç noktasına teslim ve TCP bağlantı zaman aşımı doğrulanmadı.
 - **Dosya collector'ı: kısmen doğrulandı.** Yalnızca Windows x64'te; Linux, macOS ve arm64 doğrulanmadı.
-- **Kiracı izolasyonu: kısmen doğrulandı.**
-  - Okuma izolasyonu ve örnekleme yoluyla yapılan yazma testleri geçiyor.
-  - Tüm yazma endpoint'lerini sistematik olarak kapsayan bir izolasyon matrisi henüz yok.
-- **Anomali tespiti.** Mevsimsellik yok: düzenli günlük veya haftalık zirveler işaretlenebiliyor. Worker dururken kaçırılan bucket'lar sonradan doldurulmuyor.
+- **Kiracı izolasyonu: sistematik bir taramayla doğrulandı.**
+  - 56 workspace endpoint'i test edildi: üye olmayanlar, yabancı id'ler ve viewer rolleri.
+  - Veri sızıntısı ve yan etki bulunmadı.
+  - Bu, harici bir güvenlik testi değil.
+- **Anomali tespiti.** Mevsimsellik yok: düzenli günlük veya haftalık zirveler işaretlenebiliyor. Worker dururken kaçırılan bucket'lar yalnızca son 24 saat için kurtarılıyor: workspace ve döngü başına en fazla 24 bucket, döngü başına 10 saniyelik bütçe. Zaten değerlendirilmiş bir bucket, geç gelen olaylarla yeniden değerlendirilmiyor.
 - **Güvenlik değerlendirmeleri.** Bütçeye ulaştıklarında eksik kalabiliyorlar ve bunu bildiriyorlar. Detection ve incident'lar için henüz saklama politikası yok.
 - **Teslim ve analitik.** At-least-once; exactly-once değil. Yüzdelikler, tekil sayımlar ve top-N değerleri yaklaşık.
 - **Güvenlik testi.** Harici bir sızma testi yapılmadı.
