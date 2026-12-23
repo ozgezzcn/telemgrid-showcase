@@ -102,22 +102,22 @@ TelemGrid is a self-hosted observability and security analytics platform. It is 
 
 ## Verification
 
-All figures come from the v0.3.0 release gate: one Windows 11 laptop, Docker Desktop, single-node containers, synthetic data.
+All figures come from the v0.3.0-rc2 release gate: one Windows 11 laptop, Docker Desktop, single-node containers, synthetic data.
 
-> These results are **not** one all-green run. In the full runs, one integration test and two end-to-end tests failed because of timing races in the tests themselves. The tests were fixed and the affected suites were re-run in targeted runs. The totals below include those re-runs.
+> Each suite below passed in one full run. The full end-to-end run used the source before the last two code commits: one changed how the recovery time budget is measured, the other fixed test typing only. The affected end-to-end specs were then re-run on the final source in all three browsers, and 21 of 21 passed.
 
 | Check | Result |
 |---|---|
-| Unit tests (.NET) | 565 passed |
-| Integration tests (real PostgreSQL, NATS JetStream and OpenSearch in containers) | 170 passed: 169 in the full run, plus 1 that passed in a targeted re-run after its test-setup race was fixed |
+| Unit tests (.NET) | 593 passed |
+| Integration tests (real PostgreSQL, NATS JetStream and OpenSearch in containers) | 183 passed, including a tenant-isolation sweep over 56 endpoints and webhook TLS tests against a local HTTPS receiver |
 | Web component tests (Vitest) | 130 passed |
-| End-to-end tests in Chromium, Firefox and WebKit, with axe-core accessibility rules | 166 passed: 162 in the full run, plus 4 in targeted re-runs after two test-timing fixes. 47 are skipped by design (measurement, capture and browser-independent tests) |
+| End-to-end tests in Chromium, Firefox and WebKit, with axe-core accessibility rules | 166 passed, 0 failed, on an isolated install. 47 are skipped by design (measurement, capture and browser-independent tests) |
 | Backup/restore drill on isolated installs | 43 / 43 checks |
-| Upgrade drill from the previous release | 20 / 20 checks |
+| Upgrade drill from v0.3.0-rc1 | 24 / 24 checks, including kept security and anomaly data and recovery of the buckets missed during the upgrade |
 | Secret scan, npm audit, NuGet vulnerability check | clean |
 
 - **Review.** Before the release, a structured, agent-assisted internal code review covered eight areas. All High findings were fixed, each with a regression test.
-- **Open stability risk.** One end-to-end step, a dashboard resize, failed once in a full run and did not reproduce in five isolated runs. The test was hardened; the root cause is not confirmed.
+- **Earlier stability risk.** In the rc1 gate, one dashboard-resize step failed once. The test was hardened, and the step did not fail in the rc2 full run. The root cause is not confirmed.
 
 **Selected measurements.** These are local measurements with synthetic data, not production capacity guarantees.
 
@@ -127,19 +127,21 @@ All figures come from the v0.3.0 release gate: one Windows 11 laptop, Docker Des
 | 50 security rules over 50 000 events | steady evaluation slot 534 ms; no duplicate detections |
 | Security budget, 12 000 entities in one window | stops at 10 000 entities in 1.1 s and reports the evaluation as incomplete |
 | Anomaly detection, 20 workspaces | one evaluation cycle in 222 ms |
+| Anomaly recovery, 10 workspaces with 59 missed buckets each | caught up in 3 cycles; longest cycle 1.3 s; no duplicates |
 | Logs search p95, idle / while evaluations run | 27 ms / 33 ms |
 
 ## Current release and known limitations
 
-**v0.3.0-rc1** is a pre-release for evaluation and learning. It is not a stable or production-ready release.
+**v0.3.0-rc2** is a pre-release for evaluation and learning. It is not a stable or production-ready release.
 
 - **Deployment.** Not deployed to production; single node, with no replication. No TLS termination and no container images for the API and the worker.
-- **Webhooks: partially validated.** Tested against a local receiver only, not a real external HTTPS endpoint.
+- **Webhooks: partially validated.** TLS was verified against a local HTTPS receiver: valid, untrusted, expired and wrong-host certificates. Delivery to a real external HTTPS endpoint, and the TCP connect timeout, are not verified.
 - **File collector: partially validated.** Windows x64 only; Linux, macOS and arm64 are not validated.
-- **Tenant isolation: partially validated.**
-  - Read isolation and spot write tests pass.
-  - A systematic isolation matrix over every write endpoint is still missing.
-- **Anomaly detection.** No seasonality: regular daily or weekly peaks can be flagged. Buckets missed while the worker was stopped are not backfilled.
+- **Tenant isolation: validated by a systematic sweep.**
+  - 56 workspace endpoints were tested: non-members, foreign ids and viewer roles.
+  - No data leaked and no side effects were found.
+  - This is not an external security test.
+- **Anomaly detection.** No seasonality: regular daily or weekly peaks can be flagged. Buckets missed while the worker was stopped are recovered only for the last 24 hours, at most 24 per workspace and cycle, within a 10-second budget per cycle. A bucket that was already judged is not judged again when late events arrive.
 - **Security evaluations.** They can be incomplete when they hit their budget, and they say so. Detections and incidents have no retention policy yet.
 - **Delivery and analytics.** At-least-once, not exactly-once. Percentiles, distinct counts and top-N values are approximations.
 - **Security testing.** No external penetration test has been done.
