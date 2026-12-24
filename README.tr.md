@@ -27,22 +27,23 @@ TelemGrid, kendi sunucunuzda çalışan bir gözlemlenebilirlik ve güvenlik ana
 
 | Yetenek | Gerçekte ne yapıyor |
 |---|---|
-| Merkezi log yönetimi | Olaylar kaynak bazında toplu olarak alınıyor; her kaynağın kendi API anahtarları ve boyut sınırları var. Sözleşme katı: id, zaman, seviye, gövde, attribute'lar, resource, trace ve span id. Olaylar günlük OpenSearch index'lerine yazılıyor. |
+| Merkezi log yönetimi | Olaylar kaynak bazında toplu olarak alınıyor; her kaynağın kendi API anahtarları ve boyut sınırları var. Sözleşme katı: id, zaman, seviye, gövde, attribute'lar, resource, trace ve span id. Olaylar günlük OpenSearch index'lerine yazılıyor; log saklama süresi en az 7 gün. |
 | Yapılandırılmış log keşfi | Logs Explorer: zaman aralığı, tam metin ve yapılandırılmış filtreler, seviye seçimi, histogram, en sık değerleriyle alan keşfi, olay inceleyici, kayıtlı aramalar. Yeni olaylar gelirken sayfalama kaymıyor. |
 | Gerçek zamanlı olay akışı | Ingest, NATS JetStream olayı kaydettikten sonra cevap veriyor; worker olayları bu akıştan indeksliyor. Kabul edilen olaylar, istemci cevabı almadan önce tek node üzerinde kalıcı. |
 | Live Tail | Kabul edilen yeni olaylar, bekleyen veya indekslenmiş olarak işaretli. En iyi çaba esaslı ve hız sınırlı (saniyede en fazla 50 olay gösteriliyor); eksiksiz görünüm Logs Explorer'da. |
 | Altyapı metrikleri | OTLP/HTTP metrikleri (gauge, sum, histogram); toplama ve gruplama yapan bir metrik gezgini. Uygulamaların ve collector'ların gönderdiğini alıyor; kendi host agent'ı yok. |
 | Dağıtık izleme | OTLP/HTTP trace'leri, trace şelalesi ve her span'den ilgili loglara bağlantı. |
 | Özel dashboard'lar | Ortak zaman aralığında tek değer, zaman serisi, kırılım ve top-N panelleri. Sunucu tarafındaki bir motor, panel tanımlarını sınırlı OpenSearch aggregation'larına çeviriyor. Grafikler bir grafik kütüphanesi kullanılmadan çiziliyor. |
-| Alarm ve webhook bildirimleri | Olay sayısı, hata sayısı, hata oranı, ortalama süre veya olayların gelmemesi üzerine eşik kuralları. Pending, firing ve resolved durumları; onaylama; uygulama içi bildirimler. İsteğe bağlı imzalı webhook'lar varsayılan olarak kapalı ve yalnızca izin listesindeki host'lara gidiyor. |
+| Alarm ve webhook bildirimleri | Olay sayısı, hata sayısı, hata oranı, ortalama süre veya olayların gelmemesi üzerine eşik kuralları. Pending, firing ve resolved durumları; onaylama; uygulama içi bildirimler. İsteğe bağlı imzalı webhook'lar varsayılan olarak kapalı ve yalnızca izin listesindeki host'lara gidiyor. Webhook TLS hatalarının kendi hata kodu var. |
 | Güvenlik analitiği | Log sözleşmesinin üzerinde sürümlenmiş bir güvenlik şeması: kategori, eylem, sonuç, kullanıcı, kaynak ve hedef adres. |
 | Detection kuralları | Eşik ve sıra kuralları; MITRE ATT&CK tekniklerine eşlenmiş şablonlar. Her değerlendirme, penceresindeki tüm entity'leri sabit bir bütçe içinde tarıyor ya da eksik kaldığını bildiriyor. |
 | Incident yönetimi | Detection'lar kanıt olaylarını saklıyor. Incident'ların durumu, atanan kişisi, notları ve denetim geçmişi var. |
 | İstatistiksel anomali tespiti | Her workspace için log hacmi ve hata oranı, beş dakikada bir, kayan bir günlük referansa karşı değerlendiriliyor. Robust z-score (medyan ve MAD) kullanılıyor. Her sinyal sayılarını açıklıyor ve o penceredeki loglara bağlanıyor. Bu istatistik, yapay zekâ değil: LLM yok, makine öğrenmesi yok, kök neden iddiası yok. |
 | Çok kiracılık ve RBAC | Administrator ve Viewer rollerine sahip workspace'ler. Workspace yalnızca API anahtarından veya kullanıcının üyeliğinden belirleniyor, asla istek gövdesinden değil. Her sorgu sunucuda workspace ile sınırlanıyor. |
-| Denetim kaydı | Yönetimsel değişiklikler (kaynaklar, API anahtarları, kurallar, ayarlar) workspace bazında tutulan denetim kaydına yazılıyor: kim, ne zaman, ne yaptı. Oturum açma olayları henüz dahil değil. |
-| İşleme hattı izleme | Throughput, indeksleme gecikmesi, bekleyen iş, worker heartbeat'leri, kural tabanlı içgörüler ve yeniden oynatılabilir dead-letter kuyruğu. |
+| Denetim kaydı | Yönetimsel değişiklikler (kaynaklar, API anahtarları, kurallar, ayarlar) workspace bazında tutulan denetim kaydına yazılıyor: kim, ne zaman, ne yaptı. Oturum açma, başarısız oturum açma, hesap kilitlenmesi ve oturum kapatma, hesabın workspace'lerinin denetim kaydına yazılıyor. Bilinmeyen e-posta adresleri için hiçbir şey yazılmıyor ve cevap her iki durumda da aynı `401`. Başarısız bir denetim yazımı oturum açma cevabını asla değiştirmiyor; loglanıyor ve sayılıyor. |
+| İşleme hattı izleme | Throughput, indeksleme gecikmesi, bekleyen iş, worker heartbeat'leri, kural tabanlı içgörüler ve yeniden oynatılabilir dead-letter kuyruğu. Başarısız bir log saklama çalışması burada gösteriliyor. |
 | Yedekleme ve geri yükleme | PostgreSQL, NATS JetStream ve OpenSearch için checksum'lı yedekleme ve geri yükleme. Geri yükleme ve sürüm yükseltme, izole kurulumlarda script'li tatbikatlarla doğrulanıyor. |
+| .NET istemci SDK'sı | Ingest API'si için tipli bir `HttpClient`, olay id'lerini koruyan retry'lar (böylece yeniden gönderim kopya olarak bildiriliyor), sınırlı bir bellek içi tampon ve bir `ILogger` sağlayıcısı. Varsayılan paketler 500 olay veya 512 KiB; sunucunun varsayılan sınırlarının yarısı. Kaynak kodu kapalı: yalnızca özel kaynak sürümünün içinde dağıtılıyor, NuGet.org'da yayımlanmadı. |
 
 ## Mimari
 
@@ -64,7 +65,7 @@ TelemGrid, kendi sunucunuzda çalışan bir gözlemlenebilirlik ve güvenlik ana
 | Olay deposu ve arama | OpenSearch 3 | Günlük index'ler, tam metin arama, sınırlı aggregation'lar. İstemciler hiçbir zaman ham OpenSearch sorgusu göndermiyor. |
 | Metadata ve durum | PostgreSQL, Npgsql ile EF Core | Workspace'ler, kurallar, alarmlar, detection'lar, incident'lar, anomali sinyalleri, dead letter'lar ve denetim kaydı, hepsi transaction'lı depolamada. |
 | Web uygulaması | React 19, TypeScript, Vite, TanStack Query | Açık ve koyu temalı, kendi grafik bileşenlerine sahip yoğun bir inceleme arayüzü. |
-| Telemetri girişi | HTTP JSON, OpenTelemetry OTLP/HTTP, kalıcı yerel spool'u olan bir dosya collector'ı | |
+| Telemetri girişi | HTTP JSON, OpenTelemetry OTLP/HTTP, kalıcı yerel spool'u olan bir dosya collector'ı, bir .NET istemci SDK'sı | |
 | Geliştirme ortamı | Image digest'leri sabitlenmiş Docker Compose, tüm portlar loopback'te | Tekrarlanabilir yerel bağımlılıklar ve izole test kurulumları. |
 | Testler | xUnit v3, Testcontainers, Vitest, Testing Library, Playwright, axe-core | |
 
@@ -90,6 +91,7 @@ TelemGrid, kendi sunucunuzda çalışan bir gözlemlenebilirlik ve güvenlik ana
   - Giriş denemesi kısıtlama ve hız sınırları. Yönlendirilmiş başlıklara yalnızca açıkça yapılandırılmış proxy'lerden güveniliyor.
   - API anahtarları bir kez gösteriliyor, pepper'lı hash olarak saklanıyor ve örtüşme süresiyle döndürülebiliyor.
   - Webhook'lar imzalı ve izin listesindeki host'larla sınırlı.
+  - Oturum anahtarları kurulumla birlikte, bir X.509 sertifikasıyla şifreli olarak saklanabiliyor. Development dışında sertifikasız bir anahtar klasörü reddediliyor.
 - **Sınırlı iş, dürüstçe bildirilen sonuç.**
   - Dashboard'ların, alarmların ve güvenlik değerlendirmelerinin aralık, bucket, entity, aday ve süre için açık sınırları var.
   - Bir sınıra ulaşıldığında sonuç tamammış gibi görünmüyor; eksik ya da kısmi olduğunu söylüyor.
@@ -102,28 +104,31 @@ TelemGrid, kendi sunucunuzda çalışan bir gözlemlenebilirlik ve güvenlik ana
 
 ## Doğrulama
 
-Tüm rakamlar v0.3.0-rc2 release gate'inden: tek bir Windows 11 dizüstü bilgisayar, Docker Desktop, tek node'lu container'lar, sentetik veri.
+Test sonuçları v0.3.0-rc3 release gate'inden: tek bir Windows 11 dizüstü bilgisayar, Docker Desktop, tek node'lu container'lar, sentetik veri.
 
-> Aşağıdaki her test paketi tek bir tam koşuda geçti. Uçtan uca testlerin tam koşusu, son iki kod commit'inden önceki kaynakla yapıldı. Bu commit'lerden biri recovery süre bütçesinin nasıl ölçüldüğünü değiştirdi, diğeri yalnızca test tiplerini düzeltti. Etkilenen uçtan uca testler son kaynakta üç tarayıcıda yeniden koşuldu; 21 testin 21'i geçti.
+> Integration test paketi tek bir tam koşuda geçti. Uçtan uca test paketi izole bir kurulumda 0 başarısızla koşuldu.
 
 | Kontrol | Sonuç |
 |---|---|
-| Unit testler (.NET) | 593 geçti |
-| Integration testleri (container'larda gerçek PostgreSQL, NATS JetStream ve OpenSearch) | 183 geçti; 56 endpoint üzerinde kiracı izolasyonu taraması ve yerel bir HTTPS alıcısına karşı webhook TLS testleri dahil |
-| Web bileşen testleri (Vitest) | 130 geçti |
-| Chromium, Firefox ve WebKit'te axe-core erişilebilirlik kurallarıyla uçtan uca testler | İzole bir kurulumda 166 geçti, 0 başarısız. 47 test tasarım gereği atlanıyor (ölçüm, ekran yakalama ve tarayıcıdan bağımsız testler) |
+| Unit testler (.NET) | 606 geçti |
+| İstemci SDK testleri (.NET) | 80 geçti |
+| Integration testleri (container'larda gerçek PostgreSQL, NATS JetStream ve OpenSearch) | Tek bir tam koşuda 191 geçti |
+| Web bileşen testleri (Vitest) | 133 geçti |
+| Chromium, Firefox ve WebKit'te axe-core erişilebilirlik kurallarıyla uçtan uca testler | İzole bir kurulumda 217 geçti, 0 başarısız. 47 test tasarım gereği atlanıyor (ölçüm, ekran yakalama ve tarayıcıdan bağımsız testler) |
 | İzole kurulumlarda yedekleme/geri yükleme tatbikatı | 43 / 43 kontrol |
-| v0.3.0-rc1'den yükseltme tatbikatı | 24 / 24 kontrol; güvenlik ve anomali verisinin korunması ile yükseltme sırasında kaçırılan bucket'ların kurtarılması dahil |
-| Secret taraması, npm audit, NuGet güvenlik açığı kontrolü | temiz |
+| v0.3.0-rc2'den yükseltme tatbikatı | 24 / 24 kontrol |
+| Bağımlılık denetimi | temiz |
 
-- **İnceleme.** Sürümden önce sekiz alanı kapsayan, yapılandırılmış, ajan destekli bir iç kod incelemesi yapıldı. Tüm High bulgular düzeltildi; her biri için bir regresyon testi eklendi.
-- **Önceki kararlılık riski.** rc1 gate'inde dashboard yeniden boyutlandırma adımı bir kez başarısız olmuştu. Test sağlamlaştırıldı; adım rc2 tam koşusunda başarısız olmadı. Kök neden doğrulanmadı.
+- **İnceleme.** Sürümden önce bağımsız bir iç inceleme Critical veya High bulgu bulmadı. 2 Medium ve 3 Low bulgu buldu; hepsi düzeltildi. Harici bir güvenlik testi yapılmadı.
 
-**Seçili ölçümler.** Bunlar sentetik veriyle yapılmış yerel ölçümler; üretim kapasitesi garantisi değil.
+**Seçili ölçümler.** Bunlar tek bir dizüstü bilgisayarda sentetik veriyle yapılmış yerel ölçümler; üretim kapasitesi garantisi değil. İlk üç satır rc3 için ölçüldü; diğerleri önceki sürümler için.
 
 | Ölçüm | Sonuç |
 |---|---|
-| Ingest kabulü, istek başına 500 olay, 8 istemci | medyan 7 219 olay/sn (önceki bir sürümde ölçüldü; kod yolu değişmedi) |
+| İzole bir kurulumda dayanıklılık ve toparlanma testi: saniyede 100 olayla 40 dk, beş kasıtlı hatayla (worker çökmesi, NATS kesintisi, OpenSearch kesintisi, ikinci bir worker, yük altında çökme) | 233 800 olay kabul edildi, 233 800'ü aranabilir; kopya yok; dead-letter kuyruğu boş. Kapasite iddiası değil |
+| Dayanıklılık testinin tekrarı, 15 dk, aynı kurulum | 67 040 / 67 040; ingest p95 25,9 ms |
+| Bir değerlendirme diliminde 500 yeni adayla güvenlik değerlendirmesi | 506 yerine 7 SQL komutu, aynı detection'larla: tüm adayların saklanan en son detection'ı artık aday başına bir sorgu yerine 500 entity başına tek sorguyla okunuyor |
+| Ingest kabulü, istek başına 500 olay, 8 istemci | medyan 7 219 olay/sn |
 | 50 000 olay üzerinde 50 güvenlik kuralı | kararlı değerlendirme dilimi 534 ms; kopya detection yok |
 | Güvenlik bütçesi, bir pencerede 12 000 entity | 1,1 sn'de 10 000 entity'de duruyor ve değerlendirmeyi eksik olarak bildiriyor |
 | Anomali tespiti, 20 workspace | bir değerlendirme döngüsü 222 ms |
@@ -132,9 +137,11 @@ Tüm rakamlar v0.3.0-rc2 release gate'inden: tek bir Windows 11 dizüstü bilgis
 
 ## Mevcut sürüm ve bilinen sınırlamalar
 
-**v0.3.0-rc2**, değerlendirme ve öğrenme amaçlı bir ön sürüm. Kararlı veya production'a hazır bir sürüm değil.
+**v0.3.0-rc3**, değerlendirme ve öğrenme amaçlı bir ön sürüm. Kararlı veya production'a hazır bir sürüm değil.
 
-- **Kurulum.** Production'a kurulmadı; tek node, replikasyon yok. TLS sonlandırma ve API ile worker için container image'ı yok.
+- **Kurulum.** Production'a kurulmadı; tek node, replikasyon yok. Sağlamlaştırılmış bir production profili yok: TLS sonlandırma ve API ile worker için container image'ı yok. İşletim sistemi sinyaliyle düzgün kapanma test edilmedi.
+- **Ölçümler.** Hepsi tek bir makineden, sentetik veriyle.
+- **.NET istemci SDK'sı.** NuGet.org'da yok; yalnızca .NET 10. At-least-once; exactly-once değil. Diske spool yok: süreç ölürse hâlâ bellek içi tamponda olan olaylar kaybolur.
 - **Webhook'lar: kısmen doğrulandı.** TLS, yerel bir HTTPS alıcısına karşı doğrulandı: geçerli, güvenilmeyen, süresi dolmuş ve yanlış host'a ait sertifikalar. Gerçek bir harici HTTPS uç noktasına teslim ve TCP bağlantı zaman aşımı doğrulanmadı.
 - **Dosya collector'ı: kısmen doğrulandı.** Yalnızca Windows x64'te; Linux, macOS ve arm64 doğrulanmadı.
 - **Kiracı izolasyonu: sistematik bir taramayla doğrulandı.**
